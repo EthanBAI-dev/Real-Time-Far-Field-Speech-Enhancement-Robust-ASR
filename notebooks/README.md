@@ -1,6 +1,6 @@
 # Colab 数据与训练流水线
 
-三个 notebook 按顺序跑：数据准备 → 训练 → 导出评测。
+运行 [rtse_colab.ipynb](rtse_colab.ipynb)，依次完成数据准备、训练和导出评测。
 本地侧的操作看 [`docs/COLAB_GUIDE.md`](../docs/COLAB_GUIDE.md)。
 
 ---
@@ -114,12 +114,14 @@ WenetSpeech 真实集另按短/中/长三档取30条冒烟或300条正式样本�
 
 ---
 
-## 三个 notebook
+## 合并版的三个编辑源
+
+修改分册后执行 `uv run python scripts/build_merged_notebook.py`，然后重新打包。只上传合并版与代码包。
 
 | # | 文件 | 做什么 | 产出 |
 |---|---|---|---|
 | 1 | `01_data_prep.ipynb` | 下载 DNS + AISHELL + WenetSpeech，生成三套固定测试集 | `manifest.json`、`testsets_v1.zip` |
-| 2 | `02_train.ipynb` | 训练 2~3 档 CRN 模型 | `checkpoints/*/best.pt` |
+| 2 | `02_train.ipynb` | 冒烟训练 Nano，正式训练 Nano 与 Lite | `checkpoints/*/best.pt` |
 | 3 | `03_export_eval.ipynb` | 导出流式 ONNX、DNS客观评测、统一打包回传 | `rtse_handoff.zip` |
 
 每个 notebook 前几个 cell 固定：挂载 Drive → 配置 → 安装代码 → 自检。

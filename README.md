@@ -19,24 +19,26 @@
 
 ---
 
+## 归档与恢复
+
+代码和评测以提交 `3bcb566` 为基准。仓库中的 `models/crn-nano.onnx` 来自 25 轮训练。
+在 DNS 留出集的 80 条非恒等样本上，配对平均 SI-SDR 提升 **2.82 dB**，
+但在 AISHELL 受控集和 WenetSpeech 会议集上，中文识别的 CER 分别上升 **15.4** 和 **10.1** 个百分点。
+这些结果支持保留原始音频作为识别基线，不能据此声称降噪提升了中文识别率。
+
+- [换机恢复与复现实验](docs/SETUP_NEW_MACHINE.md) 包含依赖、离线验证、云端重训、回传校验和历史实验说明。
+- [结果表第 4 节](docs/METRICS.md) 和 [F-15](docs/FINDINGS.md) 给出样本量、置信区间与适用范围。对应数据保存在 `results/v2_*.json`。
+- [Colab 单一入口](notebooks/rtse_colab.ipynb) 按数据、训练、导出分段。在同一个运行时中连续运行，语料只需解压一次。
+- [ASR_learning 原始脚本](archive/ASR_learning/) 和 [运行说明第 7 节](docs/SETUP_NEW_MACHINE.md) 保留早期麦克风识别练习。
+
 ## 快速开始
 
-> 换一台新机器从零开始，看 [docs/SETUP_NEW_MACHINE.md](docs/SETUP_NEW_MACHINE.md)
-> ——已实测：clone → 装依赖 → 跑测试 → 出增强音频，全程不需要旧机器上的任何文件。
-> 仓库当前随附 **V1 冒烟版 crn-nano ONNX**（约475 KB），clone 后可直接验证
-> 流式推理闭环；它只训练3 epoch且未通过质量门槛，不能当作最终模型。
-> crn-lite / large 的结构和导出代码已实现，正式权重等待新版配方重训。
+在仓库根目录运行，使用 Python 3.11 和 `uv.lock` 锁定的依赖。
 
 ```bash
-uv sync
-```
-
-```bash
-uv run rtse-doctor
-```
-
-```bash
-uv run rtse-server
+uv sync --locked --extra dev
+uv run --locked rtse-doctor
+uv run --locked rtse-server
 ```
 
 浏览器打开 **http://127.0.0.1:8000** —— 三个页面：实时麦克风演示 `/`、
@@ -52,15 +54,12 @@ uv run rtse-server
 |---|---|
 | Phase 0 文档与骨架 | ✅ |
 | Phase 1 环境搭建 | ✅ `rtse-doctor` 11 项实测检查全通过 |
-| Phase 2 信号与 DSP 核心 | ✅ STFT / VAD×2 / DSP×3 / 指标 / RT60 估计 / 噪声平稳性判别 |
+| Phase 2 信号与 DSP 核心 | ✅ STFT / VAD×3 / DSP×3 / 指标 / RT60 估计 / 噪声平稳性判别 |
 | Phase 3 数据配方 | ✅ V1 三测试集 notebook 已就绪：DNS 客观质量 / AISHELL 受控 CER / WenetSpeech 真实 CER |
-| Phase 4 模型与训练 | ✅ 代码与 ONNX 流式导出完成 ｜ ☁️ 待用“高 SNR + 恒等样本”修复配方重训 |
+| Phase 4 模型与训练 | ✅ 代码与 ONNX 流式导出完成 ｜ Nano 已用修复配方训练 25 轮 |
 | Phase 5 本地评测 | ✅ `rtse-eval` 按数据集能力自动选指标、支持动态分层与断点续跑 |
 | Phase 6 Web 演示 | ✅ DSP 部分已实测验收；ASR 字幕待接入 |
 | Phase 7 C++ 实时版 | ⏸ 需先装 CMake + MSVC（见 ISSUES.md I-03） |
-
-> ⚠️ 当前仓库中的 DNS 训练模型是**修复训练分布之前的诊断基线**：能改善有噪代理样本，
-> 但对干净输入过抑制，并使 WenetSpeech CER 恶化。新配方已修正，必须重训后才能作为最终结果。
 
 ## V1 数据职责
 
@@ -78,7 +77,7 @@ uv run rtse-server
 ## 已经能跑出来的数字
 
 > 这一节只保留**与数据集无关**的数字（复杂度与实时性，只取决于模型结构和硬件）。
-> 质量指标（SI-SDR / STOI / PESQ / CER）等新数据跑完再填，见
+> 质量指标见
 > [docs/METRICS.md](docs/METRICS.md)。
 
 **测量条件**：i7-14700，CPU **单线程**，16 kHz / n_fft 512 / hop 256
@@ -149,7 +148,7 @@ notebook 只负责下载数据和调用。将来想改成本地训练，不用�
 ```
 src/rtse/
 ├── audio/      STFT/iSTFT（完美重构 + 流式一致 + dBFS 标定）、读写、重采样
-├── vad/        能量+谱平坦度（自研）、WebRTC
+├── vad/        能量+谱平坦度（自研）、WebRTC、Silero
 ├── dsp/        谱减、维纳、MMSE-LSA、MCRA 噪声估计、RT60 估计、噪声平稳性判别
 ├── models/     CRN-Lite 因果流式增强网络（本地与 Colab 共用）
 ├── data/       在线混音 + DNS/AISHELL/WenetSpeech 三套固定评测集生成
@@ -159,5 +158,5 @@ src/rtse/
 ├── server/     FastAPI + WebSocket
 └── cli/        doctor / server / enhance / eval / asr
 web/            前端（原生 ES Module + Canvas，零打包步骤）
-notebooks/      Colab notebook × 3
+notebooks/      rtse_colab.ipynb（运行入口）及三个编辑源
 ```

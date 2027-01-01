@@ -67,3 +67,7 @@ rtse_handoff.zip
 # 数据清单：manifest.json 是几万条文件路径的清单（9 MB），随数据集重新生成，
 # 属于中间产物而不是结论。评测结论类 json 仍然入库（见上面的 results 规则）。
 results/manifest.json
+
+# ASR_learning 本地下载的权重与第三方源码，只保留原下载脚本
+/archive/ASR_learning/models/*
+!/archive/ASR_learning/models/downloadmodels.py
