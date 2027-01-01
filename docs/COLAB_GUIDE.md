@@ -288,7 +288,7 @@ Web 演示的方法下拉框里会自动出现神经模型（`models/*.onnx` 是
 **Colab 侧**：DNS压缩包约20 GB，另加两份中文 parquet 约0.62 GB；解压后约40~60 GB。
 Colab Pro 的本地盘有 200+ GB，够用。Drive 侧在 hybrid 模式下要放得下压缩包。
 
-**本地侧**：C: 盘紧张（见 [`ENVIRONMENT.md`](ENVIRONMENT.md)），所以：
+**本地侧**：只保留本轮需要的文件（见 [`ENVIRONMENT.md`](ENVIRONMENT.md)），所以：
 
 - **不要**把 DNS / AISHELL / WenetSpeech 原始数据下载到本地，它们只在 Colab 上用
 - 只下载 `testsets_v1.zip` 和模型（约10 MB）

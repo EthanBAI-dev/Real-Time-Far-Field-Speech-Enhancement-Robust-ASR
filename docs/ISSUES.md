@@ -12,10 +12,10 @@
 - **状态**：✅ 已解决
 - **阶段**：Phase 0 环境勘察
 - **现象**：`python --version` 输出只有 `Python`，没有版本号；`where python` 指向
-  `C:\Users\haku\AppData\Local\Microsoft\WindowsApps\python.exe`，文件版本 `0.0.0.0`。
+  `%USERPROFILE%\AppData\Local\Microsoft\WindowsApps\python.exe`，文件版本 `0.0.0.0`。
 - **根因**：这是 Windows 11 的 **Microsoft Store 占位存根（App Execution Alias）**，
   并非真正的 Python 解释器。直接执行会打开应用商店页面。系统中确实不存在任何真实 Python 安装
-  （`C:\Users\haku\AppData\Local\Programs\Python`、`C:\Python*`、conda 目录均不存在）。
+  （`%USERPROFILE%\AppData\Local\Programs\Python`、`C:\Python*`、conda 目录均不存在）。
 - **解法**：使用已安装的 **uv 0.11.3** 拉取独立的 Python 3.11 到项目虚拟环境，
   不去动系统 PATH，也不安装系统级 Python。所有命令统一走 `uv run`。
 
@@ -50,23 +50,12 @@
   winget install Microsoft.VisualStudio.2022.BuildTools
   ```
   安装 Build Tools 时需勾选 "Desktop development with C++" 工作负载，约占 6~8 GB 磁盘。
-  ⚠️ C: 盘目前只剩 18.1 GB，安装前需先确认空间。
 
 ---
 
-## I-04 · C: 盘可用空间仅 18.1 GB
+## I-04 · 数据与模型的磁盘占用
 
-- **状态**：⏸️ 已知，通过设计规避
-- **阶段**：Phase 0 环境勘察
-- **现象**：项目所在的 C: 盘只剩 18.1 GB（已用 222 GB）。
-- **影响**：完整 DNS Challenge 数据集（数百 GB）绝无可能落地本机。
-- **绕行**：
-  1. 数据下载与合成全部放 Colab（与用户既定方案一致）；
-  2. 本地只保留**打包后的测试子集**，硬预算 **< 2 GB**；
-  3. 本地总占用（venv + torch + whisper 模型 + 测试集 + 结果）硬预算 **< 5 GB**；
-  4. `data/`、`models/`、`results/*.wav` 全部进 `.gitignore`。
-- **备注**：G/M/N/P/Q/Y 盘虽有 910 GB 可用，但是**公司网络盘**（内含业务图纸目录），
-  已明确排除，不放任何项目文件。若本地空间告急，改用 D:（30.6 GB）或 S:（155.6 GB）。
+完整训练语料体积大，历史实验在 Colab 完成下载、合成与训练。本地只取必要的评测子集。权重、断点、原始音频及缓存均由使用者自行保管。
 
 ---
 
@@ -83,7 +72,7 @@
 - **根因**：`pesq` 包只在 PyPI 上发布**源码分发（sdist）**，没有 Windows 预编译 wheel。
   其核心是 ITU-T P.862 的 C 实现，安装时必须现场编译，而本机无 MSVC（见 I-03）。
   这一条在 `PLAN.md` 的风险表里已预判到。
-- **解法**：不为了一个指标去装 6~8 GB 的 Build Tools（C: 盘也不够，见 I-04）。改为：
+- **解法**：不为了一个指标去装 6~8 GB 的 Build Tools。改为：
   1. `pyproject.toml` 中加平台标记 `pesq>=0.0.4; sys_platform != 'win32'`，
      Windows 上静默跳过，Colab（Linux，有 gcc）上正常安装；
   2. **PESQ 归为 Colab 侧指标**，在数据合成/训练环境里算一次，结果并入指标表；
@@ -218,7 +207,6 @@
 - **根因**：**这台机器的 Windows 控制台代码页是 cp932（日文 Shift-JIS）**，
   既不是 UTF-8 也不是简体中文的 GBK。Python 的 `sys.stdout` 默认按控制台代码页编码，
   于是任何一个中文字符都编不出去，直接抛异常终止进程。
-  （从 `Y:` 盘的目录名"図面/試作図"也能印证这是台日文环境的机器。）
 - **为什么 `rtse-doctor` 没崩**：它的输出全部走 `rich.Console`。
   rich 在 Windows 上用的是控制台 API 而不是字节流，天然绕开了代码页问题。
   只有裸 `print()` 会中招 —— 所以这个坑是**随机触发**的，取决于哪个模块用了裸 print。
@@ -270,7 +258,7 @@
   浏览器 JS 缓存、服务端进程未重启、以及真的没改对。
   排查顺序应该是**先确认代码真的生效**（重启 + 硬刷新），再去怀疑逻辑。
 - **落地**：`.claude/launch.json` 里的开发配置保持不带 `--reload`（避免文件监听在
-  网络盘上出怪问题），但**每次改完 Python 必须重启服务**。
+  文件监控异常），但**每次改完 Python 必须重启服务**。
   `rtse-server --reload` 可用于纯前端联调阶段。
 
 ---
@@ -354,18 +342,7 @@
 （那是 `NotAllowedError` / `SecurityError`）。我不分错误类型一律提示 HTTPS，
 会让人去折腾根本没问题的证书和端口号。
 
-**实测确认**（PowerShell + 浏览器双向验证）：
-
-| 端点 | 状态 |
-|---|---|
-| `マイク (Realtek(R) Audio)` | **Unknown** ← 未接入 |
-| `スピーカー (Realtek(R) Audio)` | OK |
-| `VL-B24W-9T (NVIDIA HD Audio)` | OK |
-
-麦克风隐私设置是 `Allow`（HKLM 与 HKCU 均是），浏览器
-`enumerateDevices()` 返回的 `audioinput` 数量为 **0**。
-即：台式机的 Realtek 麦克风插孔没插东西，Windows 隐藏了该端点，
-浏览器确实看不到任何录音设备。
+系统未检测到麦克风，浏览器的 `enumerateDevices()` 也返回零个音频输入。
 
 **解法**：
 1. 按 `DOMException.name` 逐一给出**准确**诊断

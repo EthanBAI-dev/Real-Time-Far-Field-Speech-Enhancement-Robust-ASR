@@ -62,7 +62,7 @@ build-backend = "hatchling.build"
 packages = ["src/rtse"]
 
 # 强制 torch 走 CPU-only 索引。默认索引在 Windows 上也可能拉到 CUDA 变体，
-# 而 C: 盘只剩 18 GB（见 docs/ISSUES.md I-04），必须省下这 2.5 GB。
+# 训练在云端完成，CPU 工具链可减少本地依赖体积。
 # 本地只做推理与模型结构调试，训练在 Colab（那边有自己的 GPU torch）。
 [[tool.uv.index]]
 name = "pytorch-cpu"

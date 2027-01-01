@@ -1,6 +1,6 @@
 # RTSE 归档、恢复与复现实验
 
-本页以 Git 提交 `3bcb5660aa7949ce9584042a2fa2861fda237f39` 的代码和评测为准。
+项目已归档。运行 `python scripts/recheck_results.py` 可用 Python 和 NumPy 直接核对结果。
 若只想读实验结论，直接打开 [METRICS 第 4 节](METRICS.md) 和 [FINDINGS 的 F-15](FINDINGS.md)，无需下载语料。
 
 ## 1. 能恢复到哪一步
@@ -8,15 +8,14 @@
 | 目的 | 仓库提供 | 需要另备 |
 |---|---|---|
 | 看代码、复核结果 | `src/rtse/`、`tests/`、`scripts/`、`results/v2_*.json`、文档 | 无 |
-| 运行降噪与 Web 演示 | 三种 DSP、25 轮训练的 Nano ONNX、`web/` | Python 环境和自己的输入音频 |
+| 运行降噪与 Web 演示 | 三种 DSP、`web/` | Python 环境和输入音频。神经前端另需 ONNX |
 | 重新测 CER | ASR 封装、中文归一化和评测命令 | 固定测试集和 faster-whisper 权重 |
 | 从头训练 | 合并 Notebook、数据配方、训练和导出代码 | Colab 运行时、Drive 空间及语料访问权限 |
 | 接着某轮训练 | 断点加载代码 | 对应轮次的 `last.pt`。若没有外部备份，只能重新训练 |
 
 Git 不保存本机虚拟环境、原始音频、生成的测试集、第三方参考仓库、DNSMOS、训练断点、打包目录和回传 ZIP。
 本地的 `results/manifest.json` 记录临时路径，由数据准备阶段生成。云盘上是否仍有旧文件需要单独核实。
-`models/_untrained/` 只用于接口测试。顶层 `models/crn-nano.onnx` 可推理，无法还原优化器状态。
-`models/export_info.json` 来自早期冒烟提交 `cea0497`，不能用来证明 25 轮权重的导出误差。
+训练及测试用 ONNX 均已移除。测试套件动态生成临时模型。
 
 ## 2. 恢复环境
 
@@ -32,12 +31,7 @@ uv run --locked rtse-doctor
 ```
 
 首次同步需要联网。自检提示缺少 Colab 产物时，可以先运行第 3 节。
-如要精确复查历史代码，可在单独目录运行 `git worktree add --detach ../rtse-baseline 3bcb566`。
-在替换模型前核对文件指纹，macOS 可用 `shasum -a 256 models/crn-nano.onnx`。
-
-```text
-b52d276d4987be16fe4578026f1d51ff386c6cbae91011128a960bc2284523d5
-```
+重建模型时需自行训练和导出，或从可信备份提供兼容权重。
 
 ## 3. 先验证本机推理
 
@@ -50,11 +44,10 @@ uv run python -c "import numpy as np, soundfile as sf; t=np.arange(32000)/16000;
 
 ```bash
 uv run rtse-enhance --method wiener input.wav wiener.wav
-uv run rtse-enhance --method crn-nano input.wav nano.wav
 uv run rtse-server
 ```
 
-合成测试应得到两个 16 kHz、32000 采样点的文件。在浏览器打开
+合成测试应得到一个 16 kHz、32000 采样点的文件。自备 `models/crn-nano.onnx` 时可另行执行 `uv run rtse-enhance --method crn-nano input.wav nano.wav`。在浏览器打开
 [麦克风演示](http://127.0.0.1:8000/)、[文件实验台](http://127.0.0.1:8000/lab)
 或[基准页](http://127.0.0.1:8000/bench)。用 Ctrl+C 关闭服务。
 单独转写可执行 `uv run rtse-asr transcribe input.wav`，首次使用可能下载 faster-whisper 模型。
@@ -119,8 +112,7 @@ print("已校验", len(info["files"]), "个文件", info["models"], "smoke_run =
 PY
 ```
 
-只评测 Git 内的模型时，把校验后的 `restore/rtse_handoff/data/testsets/` 放入 `data/testsets/` 即可。
-要评测新模型时，给下节命令增加 `--models restore/rtse_handoff/models`，保留归档权重和历史结果。
+将校验过的测试集放到 `data/testsets/`。要比较神经前端，请给下节命令增加 `--models restore/rtse_handoff/models`。默认目录没有模型时可执行 DSP 对照。
 
 ## 5. 重跑评测与解释结果
 
@@ -134,9 +126,9 @@ uv run rtse-eval data/testsets/wenetspeech_real --asr-model small --skip-objecti
 
 | 历史样本 | 25 轮 Nano 相对原始输入 | 解读 |
 |---|---|---|
-| DNS 81 条 | 非恒等样本配对平均 ΔSI-SDR +2.82 dB | 训练域内去噪有收益 |
-| AISHELL 81 条 | 配对 ΔCER +0.154 | 中文受控识别变差 |
-| WenetSpeech 30 条 | 配对 ΔCER +0.101 | 真实会议识别变差，缺少干净参考，不算 SI-SDR |
+| DNS 80 条带噪 | 非恒等样本配对平均 ΔSI-SDR +2.82 dB | 训练域内去噪有收益 |
+| AISHELL 80 条带噪 | 配对 ΔCER +15.42 个百分点 | 中文受控识别变差 |
+| WenetSpeech 30 条 | 配对 ΔCER +10.14 个百分点 | 真实会议识别变差，缺少干净参考，不算 SI-SDR |
 
 CER 越低越好。配对增量使用逐条差值，不能用四舍五入后的总体均值反推。
 详见 [数据隔离和评测前提](DATASETS_V1.md)、[实验发现](FINDINGS.md) 和 [故障记录](ISSUES.md)。
@@ -148,13 +140,7 @@ CER 越低越好。配对增量使用逐条差值，不能用四舍五入后的�
 
 - `results/i24_dc_offset_audit.json` 是逐样本审计，`results/local_metrics.json` 是当时的指标。
 - `scripts/audit_testset_snr.py` 检查直流占比、去直流 SNR 和分档单调性。只有持有旧格式数据时才可执行 `uv run python archive/i24/scripts/audit_testset_snr.py data/testset`。
-- `notes.patch` 保存当时三份文档的增量，后续处理见 [ISSUES 中的 I-24](ISSUES.md)。如需复原旧笔记，可在仓库根目录执行以下命令，不会修改当前分支。
-
-```bash
-git worktree add --detach ../rtse-i24 0d44768
-git -C ../rtse-i24 apply --check ../Real-Time-Far-Field-Speech-Enhancement-Robust-ASR/archive/i24/notes.patch
-git -C ../rtse-i24 apply ../Real-Time-Far-Field-Speech-Enhancement-Robust-ASR/archive/i24/notes.patch
-```
+- `notes.patch` 保存当时三份文档的增量，后续处理见 [ISSUES 中的 I-24](ISSUES.md)。可直接阅读补丁中的文档变化。
 
 ## 7. 恢复独立练习 ASR_learning
 
@@ -210,7 +196,11 @@ model = WhisperModel(
 - 若一直停在开始说话提示之前，先检查模型是否已下载及网络连接。离线时用显式目录加载。
 - 停顿处丢字与固定分段有关。需要连续采集时，应把录音和识别拆到不同线程并用队列传递音频。
 
-## 8. 归档时的本地验证
+## 8. 归档校验
+
+当前版本移除权重后，四份 Notebook 均通过静态检查。用两秒合成信号验证 Wiener 输出为 16 kHz、32,000 点，全部为有限值。测试合计 224 项通过，其中多进程数据加载在允许共享内存的环境单独复跑通过。5 项需要额外语料或在线模型而跳过，1 项是已登记的 MCRA 短暂停顿失效用例（I-20）。归档复算使用既有测量记录，未重训或重跑 ASR。
+
+### 早期版本的验证记录（当时仍有 Nano 权重）
 
 - Python 3.11 下完整测试有 227 项通过，2 项需要联网的 Whisper 集成测试跳过，1 项 MCRA 短静音问题为预期失败（I-20）。
 - 四份 Notebook 均通过静态编译检查。没有在本轮归档时重新下载训练集或启动云端训练。

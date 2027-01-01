@@ -1,7 +1,7 @@
 # 单通道实时语音降噪与中文 ASR 鲁棒性系统 —— V1 总体方案
 
 > 项目代号：**RTSE**（Real-Time Speech Enhancement）
-> 本机路径：`C:\Users\haku\Documents\trae_projects\VAD`
+> 早期设计稿。完成范围见 [归档首页](../README.md)。
 > 制定时间：2026-08-05
 
 ---
@@ -332,7 +332,7 @@ VoiceBank+DEMAND 是性价比最高的选择：体积小、几乎所有增强论
 | `sounddevice` / PortAudio 拿不到麦克风 | Phase 6 实时演示废掉 | 前端用浏览器 WebAudio 采集，服务端不碰硬件（**已采纳为默认方案**） |
 | Colab 会话超时、数据丢失 | Phase 3/4 反复重来 | 数据与 checkpoint 一律写 Google Drive；训练支持断点续训 |
 | ONNX 流式与整段不一致 | 所有实时指标作废 | 强制一致性测试；一旦不过就回退到"分块推理 + 重叠拼接" |
-| C: 盘 18 GB 被撑爆 | 系统层面问题 | 硬预算 5 GB；模型/数据目录加 `.gitignore`；必要时迁 D: |
+| 本地磁盘空间不足 | 无法展开语料 | 分离训练数据与推理代码 |
 | faster-whisper GPU 依赖 cuDNN 缺失 | ASR 评测变慢 | 默认 CPU int8；GPU 作为可选加速，失败自动回退 |
 | 中文 CER 归一化不彻底 | 指标不可信 | 单独写归一化单测，用手工构造的边界样例覆盖 |
 
